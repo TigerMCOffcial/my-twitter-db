@@ -1,0 +1,40 @@
+name: DB Maintenance
+
+on:
+  schedule:
+    # Runs every day at 2 AM UTC
+    - cron: "0 2 * * *"
+  workflow_dispatch:   # allow manual trigger from GitHub UI
+
+jobs:
+  cleanup:
+    name: Clean up old posts & generate stats
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout DB repo
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install requests
+
+      - name: Run maintenance script
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPO: ${{ github.repository }}
+        run: python .github/scripts/maintenance.py
+
+      - name: Commit stats report
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add stats/
+          git diff --cached --quiet || git commit -m "chore: daily stats update [skip ci]"
+          git push
